@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>সুবিধা খোঁজ - সরকারি স্কিম চ্যাটবট (২০২৬)</title>
+    <style>
+        :root {
+            --primary: #2563eb; --primary-light: #eff6ff; --secondary: #059669;
+            --bg: #f8fafc; --card-bg: #ffffff; --text-main: #0f172a;
+            --text-muted: #475569; --border: #e2e8f0; --bot-bg: #f1f5f9; --user-bg: #2563eb;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+
+        body { background-color: var(--bg); color: var(--text-main); display: flex; justify-content: center; align-items: center; height: 100vh; padding: 10px; }
+        
+        .chat-container {
+            width: 100%; max-width: 500px; height: 95vh; background: var(--card-bg);
+            border-radius: 16px; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+            display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--border);
+        }
+
+        /* Header */
+        .chat-header {
+            background: var(--primary); color: white; padding: 1.2rem; text-align: center;
+            display: flex; flex-direction: column; gap: 4px; z-index: 10;
+        }
+        .chat-header h1 { font-size: 1.3rem; display: flex; align-items: center; justify-content: center; gap: 8px;}
+        .chat-header p { font-size: 0.85rem; opacity: 0.9; }
+
+        /* Chat Window */
+        .chat-window {
+            flex: 1; padding: 1.5rem; overflow-y: auto; display: flex; flex-direction: column; gap: 1rem;
+            background: #fcfcfc; scroll-behavior: smooth;
+        }
+
+        /* Messages */
+        .message { max-width: 85%; padding: 0.8rem 1.2rem; border-radius: 16px; font-size: 0.95rem; line-height: 1.5; animation: popIn 0.3s ease; position: relative; }
+        @keyframes popIn { from { opacity: 0; transform: translateY(10px) scale(0.95); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
+        .bot-msg { background: var(--bot-bg); color: var(--text-main); align-self: flex-start; border-bottom-left-radius: 4px; border: 1px solid var(--border); }
+        .user-msg { background: var(--user-bg); color: white; align-self: flex-end; border-bottom-right-radius: 4px; box-shadow: 0 4px 6px -1px rgba(37, 99, 235, 0.2); }
+
+        /* Input Area */
+        .input-area {
+            padding: 1rem; background: white; border-top: 1px solid var(--border);
+            display: flex; flex-direction: column; gap: 10px;
+        }
+
+        .choices-container { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+        
+        .choice-btn {
+            background: white; border: 1.5px solid var(--primary); color: var(--primary);
+            padding: 0.6rem 1rem; border-radius: 9999px; font-size: 0.9rem; font-weight: 600;
+            cursor: pointer; transition: all 0.2s;
+        }
+        .choice-btn:hover { background: var(--primary-light); }
+        .choice-btn:active { transform: scale(0.95); }
+
+        .number-input-group { display: flex; gap: 10px; width: 100%; }
+        .number-input-group input {
+            flex: 1; padding: 0.8rem; border: 1.5px solid var(--border); border-radius: 8px;
+            font-size: 1rem; outline: none; transition: 0.3s;
+        }
+        .number-input-group input:focus { border-color: var(--primary); }
+        .send-btn {
+            background: var(--primary); color: white; border: none; padding: 0 1.5rem;
+            border-radius: 8px; font-weight: bold; cursor: pointer;
+        }
+
+        /* Results Styles inside Chat */
+        .result-section { width: 100%; margin-top: 1rem; }
+        .category-header { font-size: 1.1rem; font-weight: bold; color: var(--primary); margin: 1.5rem 0 0.5rem 0; display: flex; align-items: center; gap: 6px; border-bottom: 2px solid var(--border); padding-bottom: 4px;}
+        .result-card { background: white; padding: 1rem; border-radius: 12px; border: 1px solid var(--border); border-left: 4px solid var(--primary); margin-bottom: 1rem; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .result-card h3 { font-size: 1.05rem; margin-bottom: 6px; color: #0f172a; }
+        .benefit-text { font-size: 0.85rem; margin: 8px 0; color: #065f46; background: #ecfdf5; padding: 6px 10px; border-radius: 6px; border-left: 3px solid #10b981; line-height: 1.4; }
+        .status-box { font-size: 0.75rem; padding: 4px 8px; border-radius: 4px; margin-top: 6px; font-weight: 600; display: inline-block; }
+        .status-active { background-color: #d1fae5; color: #059669; }
+        .status-closed { background-color: #fee2e2; color: #dc2626; }
+        .status-continuous { background-color: #e0e7ff; color: #4338ca; }
+        
+        .apply-btn { background: var(--primary-light); color: var(--primary); border: 1px solid var(--primary); padding: 5px 10px; border-radius: 6px; font-size: 0.8rem; font-weight: 600; cursor: pointer; margin-top: 8px; width: 100%; }
+
+        .restart-btn { background: #0f172a; color: white; border: none; padding: 0.8rem; border-radius: 8px; font-weight: bold; cursor: pointer; width: 100%; margin-top: 1rem; }
+
+        /* Modal Styles */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); backdrop-filter: blur(4px); display: none; justify-content: center; align-items: center; z-index: 1000; padding: 10px; }
+        .modal-content { background: white; width: 100%; max-width: 500px; border-radius: 16px; max-height: 80vh; overflow-y: auto; }
+        .modal-header { padding: 1rem 1.5rem; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; background: white; }
+        .close-btn { background: none; border: none; font-size: 1.5rem; cursor: pointer; }
+        .modal-body { padding: 1.5rem; font-size: 0.9rem; }
+        .modal-body ul, .modal-body ol { margin-left: 1.5rem; margin-bottom: 1rem; line-height: 1.6; color: var(--text-muted); }
+        .official-link { display: block; background: var(--secondary); color: white; text-align: center; padding: 0.8rem; border-radius: 8px; text-decoration: none; font-weight: bold; margin-top: 1rem; }
+        
+        /* Typing Indicator */
+        .typing { display: flex; gap: 4px; padding: 10px 15px; align-items: center; width: max-content; }
+        .dot { width: 6px; height: 6px; background: #94a3b8; border-radius: 50%; animation: bounce 1.4s infinite ease-in-out; }
+        .dot:nth-child(1) { animation-delay: -0.32s; }
+        .dot:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes bounce { 0%, 80%, 100% { transform: scale(0); } 40% { transform: scale(1); } }
+    </style>
+</head>
+<body>
+
+<div class="chat-container">
+    <div class="chat-header">
+        <h1>🤖 সুবিধা খোঁজ</h1>
+        <p>সহজ প্রশ্নের মাধ্যমে আপনার স্কিম খুঁজুন</p>
+        <p style="font-size: 0.75rem; margin-top: 6px; color: #bae6fd; font-weight: 500; letter-spacing: 0.5px;">Prepared by Arnab Ganguli</p>
+    </div>
+
+    <div class="chat-window" id="chatWindow">
+        </div>
+
+    <div class="input-area" id="inputArea">
+        </div>
+</div>
+
+<div class="modal-overlay" id="applyModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 id="modalTitle" style="color: var(--primary);">স্কিমের নাম</h3>
+            <button class="close-btn" onclick="closeModal()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <h4>📄 ডকুমেন্টস লাগবে:</h4><ul id="modalDocs"></ul>
+            <h4>📝 কীভাবে করবেন:</h4><ol id="modalSteps"></ol>
+            <a href="#" id="modalLink" class="official-link" target="_blank">অফিসিয়াল পোর্টালে যান ↗</a>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ==========================================
+    // CHATBOT LOGIC & FLOW
+    // ==========================================
+    let currentStep = 0;
+    let userData = {};
+
+    const questions = [
+        {
+            id: 'age', type: 'number', placeholder: 'যেমন: 25',
+            botMsg: 'নমস্কার! আমি <b>সুবিধা খোঁজ</b> সহায়ক। 🙋‍♂️<br>প্রথমে বলুন, আপনার সঠিক বয়স কত?'
+        },
+        {
+            id: 'gender', type: 'choice',
+            botMsg: 'ধন্যবাদ! আপনার লিঙ্গ নির্বাচন করুন:',
+            options: [{label: 'পুরুষ', val: 'Male'}, {label: 'মহিলা', val: 'Female'}, {label: 'অন্যান্য', val: 'Transgender'}]
+        },
+        {
+            id: 'category', type: 'choice',
+            botMsg: 'আপনি কোন ক্যাটাগরির অন্তর্ভুক্ত?',
+            options: [{label: 'সাধারণ (General)', val: 'General'}, {label: 'ওবিসি (OBC)', val: 'OBC'}, {label: 'এসসি (SC)', val: 'SC'}, {label: 'এসটি (ST)', val: 'ST'}]
+        },
+        {
+            id: 'income', type: 'number', placeholder: 'যেমন: 5000',
+            botMsg: 'আপনার পরিবারের সর্বমোট মাসিক আয় কত টাকা?'
+        },
+        {
+            id: 'occupation', type: 'choice',
+            botMsg: 'আপনি বর্তমানে কী করেন?',
+            options: [
+                {label: 'স্কুল ছাত্র/ছাত্রী', val: 'School Student'}, {label: 'কলেজ শিক্ষার্থী', val: 'College Student'},
+                {label: 'কৃষক', val: 'Farmer'}, {label: 'বেকার/চাকরি খুঁজছি', val: 'Unemployed'},
+                {label: 'দিনমজুর', val: 'Daily Wager'}, {label: 'ব্যবসা/স্ব-নিযুক্ত', val: 'Self-employed'},
+                {label: 'গৃহবধূ', val: 'Housewife'}, {label: 'বেসরকারি চাকরি', val: 'Private Job'}, {label: 'সরকারি চাকরি', val: 'Govt Job'}
+            ]
+        },
+        {
+            id: 'maritalStatus', type: 'choice',
+            botMsg: 'আপনার বৈবাহিক অবস্থা কী?',
+            options: [{label: 'অবিবাহিত', val: 'Unmarried'}, {label: 'বিবাহিত', val: 'Married'}, {label: 'বিধবা', val: 'Widow'}]
+        },
+        {
+            id: 'houseType', type: 'choice',
+            botMsg: 'আপনার থাকার জায়গার ধরন কেমন?',
+            options: [{label: 'পাকা বাড়ি আছে', val: 'Pucca'}, {label: 'কাঁচা/মাটির বাড়ি', val: 'Kacha'}, {label: 'জমি/বাড়ি নেই', val: 'Landless'}]
+        },
+        {
+            id: 'rationCard', type: 'choice',
+            botMsg: 'আপনার কি ডিজিটাল রেশন কার্ড আছে?',
+            options: [{label: 'হ্যাঁ, আছে', val: 'Yes'}, {label: 'না, নেই', val: 'No'}]
+        },
+        {
+            id: 'swasthyaSathi', type: 'choice',
+            botMsg: 'পরিবারের স্বাস্থ্যসাথী কার্ড আছে?',
+            options: [{label: 'হ্যাঁ', val: 'Yes'}, {label: 'না', val: 'No'}]
+        },
+        {
+            id: 'disability', type: 'choice',
+            botMsg: 'আপনার কি কোনো শারীরিক প্রতিবন্ধকতা (Disability) আছে?',
+            options: [{label: 'হ্যাঁ', val: 'Yes'}, {label: 'না', val: 'No'}]
+        },
+        {
+            id: 'minority', type: 'choice',
+            botMsg: 'আপনি কি সংখ্যালঘু (Minority) সম্প্রদায়ের অন্তর্ভুক্ত?',
+            options: [{label: 'হ্যাঁ', val: 'Yes'}, {label: 'না', val: 'No'}]
+        }
+    ];
+
+    const chatWindow = document.getElementById('chatWindow');
+    const inputArea = document.getElementById('inputArea');
+
+    function appendMessage(text, sender) {
+        const msgDiv = document.createElement('div');
+        msgDiv.className = `message ${sender === 'bot' ? 'bot-msg' : 'user-msg'}`;
+        msgDiv.innerHTML = text;
+        chatWindow.appendChild(msgDiv);
+        scrollToBottom();
+    }
+
+    function showTypingIndicator() {
+        const typingDiv = document.createElement('div');
+        typingDiv.className = 'message bot-msg typing';
+        typingDiv.id = 'typingIndicator';
+        typingDiv.innerHTML = '<div class="dot"></div><div class="dot"></div><div class="dot"></div>';
+        chatWindow.appendChild(typingDiv);
+        scrollToBottom();
+    }
+
+    function removeTypingIndicator() {
+        const typingDiv = document.getElementById('typingIndicator');
+        if (typingDiv) typingDiv.remove();
+    }
+
+    function scrollToBottom() {
+        chatWindow.scrollTop = chatWindow.scrollHeight;
+    }
+
+    function askNextQuestion() {
+        if (currentStep >= questions.length) {
+            processResults();
+            return;
+        }
+
+        const q = questions[currentStep];
+        
+        showTypingIndicator();
+        inputArea.innerHTML = ''; // disable inputs while typing
+
+        setTimeout(() => {
+            removeTypingIndicator();
+            appendMessage(q.botMsg, 'bot');
+            renderInputControls(q);
+        }, 600); // simulated delay
+    }
+
+    function renderInputControls(q) {
+        inputArea.innerHTML = '';
+        if (q.type === 'choice') {
+            const container = document.createElement('div');
+            container.className = 'choices-container';
+            q.options.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = 'choice-btn';
+                btn.innerText = opt.label;
+                btn.onclick = () => handleAnswer(opt.val, opt.label);
+                container.appendChild(btn);
+            });
+            inputArea.appendChild(container);
+        } else if (q.type === 'number') {
+            inputArea.innerHTML = `
+                <div class="number-input-group">
+                    <input type="number" id="numInput" placeholder="${q.placeholder}" onkeypress="handleEnter(event)">
+                    <button class="send-btn" onclick="submitNumber()">পাঠান</button>
+                </div>
+            `;
+            setTimeout(() => document.getElementById('numInput').focus(), 100);
+        }
+    }
+
+    function handleEnter(e) {
+        if (e.key === 'Enter') submitNumber();
+    }
+
+    function submitNumber() {
+        const val = document.getElementById('numInput').value;
+        if (!val || val <= 0) {
+            alert('অনুগ্রহ করে সঠিক সংখ্যা লিখুন।');
+            return;
+        }
+        handleAnswer(val, val);
+    }
+
+    function handleAnswer(value, label) {
+        // Save data
+        const currentQ = questions[currentStep];
+        userData[currentQ.id] = value;
+        
+        // Convert numbers
+        if(currentQ.type === 'number') userData[currentQ.id] = parseInt(value);
+        if(currentQ.id === 'income') userData.annualIncome = parseInt(value) * 12;
+
+        // UI Updates
+        inputArea.innerHTML = '';
+        appendMessage(label, 'user');
+        
+        currentStep++;
+        askNextQuestion();
+    }
+
+    // ==========================================
+    // SCHEME DATABASE & PROCESSING
+    // ==========================================
+    const categoryConfig = {
+        women: { title: "নারী স্কিম", icon: "👩" }, student: { title: "শিক্ষা স্কিম", icon: "🎓" },
+        farmer: { title: "কৃষি স্কিম", icon: "🌾" }, employment: { title: "কর্মসংস্থান", icon: "💼" },
+        pension: { title: "পেনশন ও ভাতা", icon: "👴" }, health: { title: "স্বাস্থ্য", icon: "🏥" },
+        housing: { title: "আবাসন", icon: "🏠" }, food: { title: "রেশন", icon: "🍚" },
+        skill: { title: "স্কিল ডেভেলপমেন্ট", icon: "🛠️" }, minority: { title: "সংখ্যালঘু", icon: "🕌" }, 
+        disability: { title: "প্রতিবন্ধী", icon: "🦽" }, general: { title: "সাধারণ সুরক্ষা", icon: "🛡️" }
+    };
+    
+    const displayOrder = ['women', 'student', 'farmer', 'employment', 'pension', 'health', 'housing', 'food', 'skill', 'minority', 'disability', 'general'];
+
+    // Full 25+ Schemes Database Restored with Benefits
+    const schemesData = [
+        // --- Women ---
+        { id: 'lakshmir_bhandar', name: "লক্ষ্মীর ভাণ্ডার", tag: "women", benefit: "মাসিক ₹১,০০০ বা ₹১,২০০ আর্থিক সহায়তা সরাসরি ব্যাঙ্ক অ্যাকাউন্টে।", condition: (d) => d.gender === 'Female' && d.age >= 25 && d.age <= 60 && d.occupation !== 'Govt Job', apply: { docs: ["আধার", "স্বাস্থ্যসাথী", "পাসবই"], steps: ["দুয়ারে সরকার ক্যাম্প বা BDO অফিসে যান।"], link: "https://socialsecurity.wb.gov.in/" } },
+        { id: 'rupashree', name: "রূপশ্রী প্রকল্প", tag: "women", benefit: "মেয়েদের বিয়ের জন্য এককালীন ₹২৫,০০০ আর্থিক অনুদান।", condition: (d) => d.gender === 'Female' && d.age >= 18 && d.annualIncome <= 150000 && d.maritalStatus === 'Unmarried', apply: { docs: ["বয়সের প্রমাণ", "বিয়ের কার্ড", "ইনকাম প্রুফ"], steps: ["বিয়ের আগে BDO অফিসে যান।"], link: "https://wbrupashree.gov.in/" } },
+        
+        // --- Pension ---
+        { id: 'widow_pension', name: "বিধবা ভাতা", tag: "pension", benefit: "বিধবা মহিলাদের জন্য মাসিক ₹১,০০০ পেনশন।", condition: (d) => d.gender === 'Female' && d.maritalStatus === 'Widow', apply: { docs: ["স্বামীর মৃত্যুর শংসাপত্র", "আধার কার্ড", "ব্যাঙ্ক পাসবই"], steps: ["BDO অফিসে ফর্ম জমা দিন।"], link: "https://wb.gov.in/" } },
+        { id: 'taposili_bandhu', name: "তপশিলি বন্ধু/জয় জোহর", tag: "pension", benefit: "৬০ ঊর্ধ্ব SC/ST নাগরিকদের জন্য মাসিক ₹১,০০০ পেনশন।", condition: (d) => d.age >= 60 && ['SC', 'ST'].includes(d.category), apply: { docs: ["বয়সের প্রমাণ", "SC/ST কাস্ট সার্টিফিকেট"], steps: ["দুয়ারে সরকার ক্যাম্পে ফর্ম দিন।"], link: "https://jaibangla.wb.gov.in/" } },
+        { id: 'old_age', name: "বার্ধক্য ভাতা (IGNOAPS)", tag: "pension", benefit: "৬০ ঊর্ধ্ব প্রবীণদের জন্য মাসিক আর্থিক ভাতা।", condition: (d) => d.age >= 60 && d.annualIncome <= 60000, apply: { docs: ["বয়সের প্রমাণ", "ব্যাঙ্ক অ্যাকাউন্ট"], steps: ["পঞ্চায়েত অফিসে যোগাযোগ করুন।"], link: "https://nsap.nic.in/" } },
+        
+        // --- Student ---
+        { id: 'kanyashree', name: "কন্যাশ্রী (K1/K2)", tag: "student", benefit: "বার্ষিক ₹১,০০০ (K1) এবং এককালীন ₹২৫,০০০ (K2)।", condition: (d) => d.gender === 'Female' && ['School Student', 'College Student'].includes(d.occupation) && d.age >= 13 && d.age <= 19 && d.maritalStatus === 'Unmarried', apply: { docs: ["জন্ম শংসাপত্র", "আধার"], steps: ["স্কুল থেকে ফর্ম জমা দিন।"], link: "https://wbkanyashree.gov.in/" } },
+        { id: 'taruner_swapna', name: "তরুণের স্বপ্ন (ট্যাব)", tag: "student", benefit: "ট্যাব/স্মার্টফোন কেনার জন্য এককালীন ₹১০,০০০।", condition: (d) => d.occupation === 'School Student' && d.age >= 16 && d.age <= 18, apply: { docs: ["আধার", "ব্যাঙ্ক অ্যাকাউন্ট"], steps: ["স্কুল কর্তৃপক্ষ ব্যবস্থা করবে।"], link: "https://banglarshiksha.gov.in/" } },
+        { id: 'sabooj_sathi', name: "সবুজ সাথী (সাইকেল)", tag: "student", benefit: "নবম থেকে দ্বাদশ শ্রেণীর পড়ুয়াদের বিনামূল্যে সাইকেল।", condition: (d) => d.occupation === 'School Student' && d.age >= 13 && d.age <= 18, apply: { docs: ["স্কুল আইডি", "আধার"], steps: ["স্কুল কর্তৃপক্ষ তালিকা তৈরি করে দেয়।"], link: "https://wbsaboojsathi.gov.in/" } },
+        { id: 'wbscc', name: "স্টুডেন্ট ক্রেডিট কার্ড", tag: "student", benefit: "উচ্চশিক্ষার জন্য ৪% সুদে ১০ লক্ষ টাকা পর্যন্ত লোন।", condition: (d) => ['School Student', 'College Student'].includes(d.occupation) && d.age <= 40, apply: { docs: ["আধার", "অ্যাডমিট", "ভর্তির রশিদ"], steps: ["WBSCC পোর্টালে আবেদন করুন।"], link: "https://wbscc.wb.gov.in/" } },
+        { id: 'svmcm', name: "স্বামী বিবেকানন্দ স্কলারশিপ", tag: "student", benefit: "মেধাবী পড়ুয়াদের মাসিক ₹১,০০০ থেকে ₹৮,০০০ স্কলারশিপ।", condition: (d) => ['School Student', 'College Student'].includes(d.occupation) && d.annualIncome <= 250000 && d.age >= 15 && d.age <= 28, apply: { docs: ["মার্কশিট", "ইনকাম সার্টিফিকেট"], steps: ["অফিসিয়াল পোর্টালে আবেদন করুন।"], link: "https://svmcm.wbhed.gov.in/" } },
+        
+        // --- Farmer ---
+        { id: 'krishak_bandhu', name: "কৃষক বন্ধু", tag: "farmer", benefit: "বার্ষিক ₹৪,০০০-₹১০,০০০ সহায়তা এবং ২ লক্ষ টাকার মৃত্যু বীমা।", condition: (d) => d.occupation === 'Farmer', apply: { docs: ["জমির পর্চা", "ভোটার"], steps: ["কৃষি দপ্তর বা ক্যাম্পে ফর্ম দিন।"], link: "https://krishakbandhu.net/" } },
+        { id: 'bangla_shasya_bima', name: "বাংলা শস্য বীমা", tag: "farmer", benefit: "প্রাকৃতিক দুর্যোগে ফসলের ক্ষতি হলে বিনামূল্যে বীমা।", condition: (d) => d.occupation === 'Farmer', apply: { docs: ["ভোটার কার্ড", "জমির খতিয়ান"], steps: ["কৃষি দপ্তরে বা BSB পোর্টালে আবেদন করুন।"], link: "https://banglashasyabima.net/" } },
+        { id: 'amar_fasal', name: "আমার ফসল আমার গোলা", tag: "farmer", benefit: "শস্য সংরক্ষণের গোলা তৈরির জন্য আর্থিক অনুদান।", condition: (d) => d.occupation === 'Farmer', apply: { docs: ["কৃষক বন্ধু আইডি", "জমির পর্চা"], steps: ["ব্লকের ADA অফিসে ফর্ম দিন।"], link: "https://matirkatha.net/" } },
+        { id: 'pm_kisan', name: "PM-Kisan (কেন্দ্রীয়)", tag: "farmer", benefit: "বার্ষিক ₹৬,০০০ সরাসরি আয় সহায়তা।", condition: (d) => d.occupation === 'Farmer', apply: { docs: ["জমির রেকর্ড", "আধার"], steps: ["PM-Kisan পোর্টালে যান।"], link: "https://pmkisan.gov.in/" } },
+        
+        // --- Employment ---
+        { id: 'yuvashree', name: "যুবশ্রী (বেকার ভাতা)", tag: "employment", benefit: "কর্মসংস্থান না হওয়া পর্যন্ত মাসিক ₹১,৫০০ ভাতা।", condition: (d) => d.occupation === 'Unemployed' && d.age >= 18 && d.age <= 45, apply: { docs: ["আধার", "Employment Bank Registration"], steps: ["Employment Bank-এ নাম নথিভুক্ত করুন।"], link: "https://employmentbankwb.gov.in/" } },
+        { id: 'karmasathi', name: "কর্মসাথী প্রকল্প", tag: "employment", benefit: "নতুন ব্যবসার জন্য ২ লক্ষ টাকা পর্যন্ত ঋণ ও সরকারি ভর্তুকি।", condition: (d) => ['Unemployed', 'Self-employed'].includes(d.occupation) && d.age >= 18 && d.age <= 50, apply: { docs: ["প্রজেক্ট রিপোর্ট", "আধার কার্ড"], steps: ["BDO/SDO অফিসে আবেদন করুন।"], link: "https://karmasathi.wb.gov.in/" } },
+        { id: 'gatidhara', name: "গতিধারা (কমার্শিয়াল গাড়ি)", tag: "employment", benefit: "বাণিজ্যিক গাড়ি কেনার জন্য ১ লক্ষ টাকা পর্যন্ত সরকারি ভর্তুকি।", condition: (d) => d.occupation === 'Unemployed' && d.age >= 20 && d.age <= 45, apply: { docs: ["এমপ্লয়মেন্ট ব্যাঙ্ক রেজিস্ট্রেশন", "ড্রাইভিং লাইসেন্স"], steps: ["RTO বা SDO অফিসে ফর্ম দিন।"], link: "https://transport.wb.gov.in/" } },
+        { id: 'karmatirtha', name: "কর্মতীর্থ (দোকান/স্টল)", tag: "employment", benefit: "ক্ষুদ্র ব্যবসায়ী ও হস্তশিল্পীদের জন্য সরকারি দোকান বা স্টল।", condition: (d) => ['Self-employed', 'Unemployed'].includes(d.occupation) && d.annualIncome <= 150000 && d.age >= 18, apply: { docs: ["আধার", "ভোটার"], steps: ["BDO অফিসে যোগাযোগ করুন।"], link: "https://wb.gov.in/" } },
+        { id: 'eshram', name: "ই-শ্রম কার্ড (e-Shram)", tag: "employment", benefit: "অসংগঠিত শ্রমিকদের ২ লক্ষ টাকার দুর্ঘটনা বীমা ও পেনশন।", condition: (d) => d.age >= 16 && d.age <= 59 && ['Unemployed', 'Self-employed', 'Private Job', 'Daily Wager', 'Farmer'].includes(d.occupation), apply: { docs: ["আধার (মোবাইল লিঙ্কড)", "ব্যাঙ্ক"], steps: ["ই-শ্রম পোর্টালে রেজিস্ট্রেশন করুন।"], link: "https://eshram.gov.in/" } },
+        
+        // --- Health ---
+        { id: 'swasthya_sathi', name: "স্বাস্থ্যসাথী", tag: "health", benefit: "পরিবার পিছু বার্ষিক ৫ লক্ষ টাকার ক্যাশলেস চিকিৎসা পরিষেবা।", condition: (d) => d.swasthyaSathi === 'No' && d.occupation !== 'Govt Job', apply: { docs: ["আধার কার্ড", "রেশন কার্ড"], steps: ["দুয়ারে সরকারে ফর্ম B জমা দিন।"], link: "https://swasthyasathi.gov.in/" } },
+        
+        // --- Housing ---
+        { id: 'bangla_awas', name: "বাংলা আবাস যোজনা", tag: "housing", benefit: "পাকা বাড়ি তৈরির জন্য ১ লক্ষ ২০ হাজার টাকা সরকারি অনুদান।", condition: (d) => d.houseType === 'Kacha' && d.annualIncome <= 120000, apply: { docs: ["আধার", "জব কার্ড"], steps: ["গ্রাম পঞ্চায়েত বা BDO অফিসে যোগাযোগ করুন।"], link: "https://wb.gov.in/" } },
+        { id: 'nijo_griha', name: "নিজ গৃহ নিজ ভূমি", tag: "housing", benefit: "ভূমিহীন দরিদ্রদের বাড়ি তৈরির জন্য বিনামূল্যে জমি প্রদান।", condition: (d) => d.houseType === 'Landless', apply: { docs: ["ভূমিহীন হওয়ার শংসাপত্র", "আধার"], steps: ["BLRO বা BDO অফিসে আবেদন করুন।"], link: "https://banglarbhumi.gov.in/" } },
+        
+        // --- Food ---
+        { id: 'khadya_sathi', name: "খাদ্য সাথী (রেশন)", tag: "food", benefit: "ডিজিটাল কার্ডের মাধ্যমে বিনামূল্যে বা ভরতুকিযুক্ত রেশন।", condition: (d) => d.rationCard === 'No', apply: { docs: ["আধার", "ভোটার"], steps: ["পোর্টালে ফর্ম-৩ পূরণ করুন।"], link: "https://food.wb.gov.in/" } },
+        { id: 'mid_day_meal', name: "মিড-ডে মিল (PM POSHAN)", tag: "food", benefit: "১ম-৮ম শ্রেণীর পড়ুয়াদের স্কুলে বিনামূল্যে পুষ্টিকর খাবার।", condition: (d) => d.occupation === 'School Student' && d.age >= 6 && d.age <= 14, apply: { docs: ["স্কুলে ভর্তি হতে হবে"], steps: ["স্কুলে গেলেই বিনামূল্যে খাবার পাওয়া যায়।"], link: "https://wbbme.org/" } },
+        
+        // --- Skill ---
+        { id: 'utkarsh_bangla', name: "উৎকর্ষ বাংলা", tag: "skill", benefit: "বিনামূল্যে স্কিল ট্রেনিং এবং ট্রেনিং শেষে চাকরির সুযোগ।", condition: (d) => d.age >= 15 && d.age <= 45 && ['Unemployed', 'School Student', 'College Student', 'Daily Wager'].includes(d.occupation), apply: { docs: ["আধার কার্ড", "শিক্ষাগত যোগ্যতা"], steps: ["PBSSD পোর্টালে রেজিস্টার করুন।"], link: "https://www.pbssd.gov.in/" } },
+        
+        // --- Minority ---
+        { id: 'aikyashree', name: "ঐক্যশ্রী স্কলারশিপ", tag: "minority", benefit: "সংখ্যালঘু সম্প্রদায়ের ছাত্রছাত্রীদের জন্য বার্ষিক স্কলারশিপ।", condition: (d) => ['School Student', 'College Student'].includes(d.occupation) && d.minority === 'Yes', apply: { docs: ["মার্কশিট", "ব্যাঙ্ক অ্যাকাউন্ট"], steps: ["WBMDFC পোর্টালে অনলাইনে আবেদন করুন।"], link: "https://wbmdfcscholarship.in/" } },
+        { id: 'wbmdfc_loan', name: "সংখ্যালঘু উন্নয়ন ঋণ", tag: "minority", benefit: "সংখ্যালঘু সম্প্রদায়ের মানুষদের ব্যবসার জন্য সহজ শর্তে লোন।", condition: (d) => d.minority === 'Yes' && ['Unemployed', 'Self-employed'].includes(d.occupation) && d.age >= 18, apply: { docs: ["আধার", "প্রজেক্ট রিপোর্ট", "ব্যাঙ্ক"], steps: ["WBMDFC-এর পোর্টালে আবেদন করুন।"], link: "https://wbmdfc.org/" } },
+        
+        // --- Disability ---
+        { id: 'manabik', name: "মানবিক পেনশন", tag: "disability", benefit: "শারীরিক বা মানসিকভাবে বিশেষ চাহিদাসম্পন্নদের জন্য মাসিক ₹১,০০০ ভাতা।", condition: (d) => d.disability === 'Yes', apply: { docs: ["প্রতিবন্ধকতার শংসাপত্র", "আধার"], steps: ["BDO অফিসে যোগাযোগ করুন।"], link: "https://wb.gov.in/" } },
+        
+        // --- General ---
+        { id: 'samabyathi', name: "সমব্যাথী প্রকল্প (জরুরি সহায়তা)", tag: "general", benefit: "দরিদ্র পরিবারের কারও মৃত্যুতে সৎকারের জন্য এককালীন ₹২,০০০ সাহায্য।", condition: (d) => d.annualIncome <= 120000 && d.age >= 25 && !['School Student', 'College Student'].includes(d.occupation), apply: { docs: ["মৃতের প্রমাণ", "আধার"], steps: ["পঞ্চায়েত বা পৌরসভায় আবেদন করুন।"], link: "https://wb.gov.in/" } },
+        { id: 'bmssy', name: "সামাজিক সুরক্ষা যোজনা (BMSSY)", tag: "general", benefit: "অসংগঠিত শ্রমিকদের জন্য প্রভিডেন্ট ফান্ড (PF) ও দুর্ঘটনা বীমা।", condition: (d) => ['Daily Wager', 'Unemployed', 'Self-employed', 'Private Job'].includes(d.occupation) && d.age >= 18 && d.age <= 60, apply: { docs: ["আধার কার্ড", "ব্যাঙ্ক অ্যাকাউন্ট"], steps: ["BMSSY পোর্টালে অনলাইনে আবেদন করা যায়।"], link: "https://bmssy.wblabour.gov.in/" } }
+    ];
+
+    function getDynamicStatus(schemeId) {
+        const month = new Date().getMonth();
+        if (['lakshmir_bhandar', 'swasthya_sathi', 'taposili_bandhu'].includes(schemeId)) {
+            return (month === 4 || month === 8 || month === 11) ? 
+                { css: 'status-active', text: '🟢 ক্যাম্পে আবেদন চলছে' } : { css: 'status-closed', text: '🔴 বর্তমানে বন্ধ (ক্যাম্পের অপেক্ষায়)' };
+        }
+        if (['svmcm', 'taruner_swapna', 'aikyashree'].includes(schemeId)) {
+            return (month >= 5 && month <= 10) ? 
+                { css: 'status-active', text: '🟢 পোর্টাল খোলা' } : { css: 'status-closed', text: '🔴 পোর্টাল বন্ধ' };
+        }
+        if (schemeId === 'bangla_awas') {
+            return { css: 'status-closed', text: '🔴 বর্তমানে সার্ভে চলছে, নতুন আবেদন বন্ধ' };
+        }
+        return { css: 'status-continuous', text: '🟢 সারাবছর আবেদন করা যায়' };
+    }
+
+    function processResults() {
+        showTypingIndicator();
+        
+        setTimeout(() => {
+            removeTypingIndicator();
+            const eligibleSchemes = schemesData.filter(s => s.condition(userData));
+            
+            if (eligibleSchemes.length === 0) {
+                appendMessage("দুঃখিত, আপনার দেওয়া তথ্যের ভিত্তিতে এই মুহূর্তে কোনো স্কিম পাওয়া যায়নি।", 'bot');
+                inputArea.innerHTML = `<button class="restart-btn" onclick="location.reload()">আবার শুরু করুন 🔄</button>`;
+                return;
+            }
+
+            appendMessage(`🎉 অভিনন্দন! আপনার জন্য <b>${eligibleSchemes.length}টি</b> স্কিম পাওয়া গেছে। নিচে তালিকা দেওয়া হলো:`, 'bot');
+
+            // Render Results inside Chat
+            let resultsHTML = `<div class="result-section">`;
+            
+            const grouped = {};
+            eligibleSchemes.forEach(s => {
+                if(!grouped[s.tag]) grouped[s.tag] = [];
+                grouped[s.tag].push(s);
+            });
+
+            displayOrder.forEach(tag => {
+                if(grouped[tag]) {
+                    const cat = categoryConfig[tag];
+                    resultsHTML += `<div class="category-header">${cat.icon} ${cat.title}</div>`;
+                    
+                    grouped[tag].forEach(s => {
+                        const status = getDynamicStatus(s.id);
+                        resultsHTML += `
+                            <div class="result-card">
+                                <h3>${s.name}</h3>
+                                <div class="benefit-text">💡 <strong>সুবিধা:</strong> ${s.benefit}</div>
+                                <span class="status-box ${status.css}">${status.text}</span>
+                                <button class="apply-btn" onclick="openApplyModal('${s.id}')">কীভাবে আবেদন করবেন?</button>
+                            </div>
+                        `;
+                    });
+                }
+            });
+            resultsHTML += `</div>`;
+            
+            appendMessage(resultsHTML, 'bot');
+            inputArea.innerHTML = `<button class="restart-btn" onclick="location.reload()">আবার নতুন করে চেক করুন 🔄</button>`;
+            
+        }, 1500); // 1.5s thinking delay
+    }
+
+    // Modal
+    function openApplyModal(schemeId) {
+        const s = schemesData.find(x => x.id === schemeId);
+        document.getElementById('modalTitle').innerText = s.name;
+        document.getElementById('modalDocs').innerHTML = s.apply.docs.map(d => `<li>${d}</li>`).join('');
+        document.getElementById('modalSteps').innerHTML = s.apply.steps.map(st => `<li>${st}</li>`).join('');
+        document.getElementById('modalLink').href = s.apply.link;
+        document.getElementById('applyModal').style.display = 'flex';
+    }
+    function closeModal() { document.getElementById('applyModal').style.display = 'none'; }
+    window.onclick = function(e) { if (e.target === document.getElementById('applyModal')) closeModal(); }
+
+    // Start Chat
+    window.onload = askNextQuestion;
+</script>
+
+</body>
+</html>
